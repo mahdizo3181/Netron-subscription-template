@@ -102,12 +102,20 @@ else
   fi
 
   echo "Downloading NetRon template from: ${URL}"
-  if command -v wget >/dev/null 2>&1; then
-    wget -q -O "${DEST_FILE}" "${URL}"
-  elif command -v curl >/dev/null 2>&1; then
-    curl -fsSL "${URL}" -o "${DEST_FILE}"
+  if command -v curl >/dev/null 2>&1; then
+    if ! curl -fsSL "${URL}" -o "${DEST_FILE}"; then
+      echo "Error: failed to download template from ${URL}." >&2
+      echo "Make sure a GitHub Release exists and has finished building assets." >&2
+      exit 1
+    fi
+  elif command -v wget >/dev/null 2>&1; then
+    if ! wget -O "${DEST_FILE}" "${URL}"; then
+      echo "Error: failed to download template from ${URL}." >&2
+      echo "Make sure a GitHub Release exists and has finished building assets." >&2
+      exit 1
+    fi
   else
-    echo "Error: neither wget nor curl is installed." >&2
+    echo "Error: neither curl nor wget is installed." >&2
     exit 1
   fi
   INSTALL_SOURCE="GitHub Release (${LANG_CODE}, ${VERSION})"
