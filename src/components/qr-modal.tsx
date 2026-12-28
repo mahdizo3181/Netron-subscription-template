@@ -96,7 +96,10 @@ export const QRModal = memo(({ link, open, onOpenChange }: QRModalProps) => {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[95vw] sm:max-w-[460px] max-h-[90dvh] overflow-y-auto overflow-x-hidden p-4 sm:p-6" dir={dir}>
+      <DialogContent
+        className="max-w-[95vw] sm:max-w-[460px] max-h-[90dvh] overflow-y-auto overflow-x-hidden p-4 sm:p-6 rounded-3xl border-[var(--fx-border-orange)] bg-popover"
+        dir={dir}
+      >
         <DialogHeader>
           <DialogTitle>
             <div className="flex items-center gap-2">
@@ -135,11 +138,13 @@ export const QRModal = memo(({ link, open, onOpenChange }: QRModalProps) => {
 
           {/* QR Code Display */}
           {canGenerateQR ? (
-            <div className="flex justify-center items-center p-2 sm:p-3 bg-white rounded-lg sm:rounded-xl shadow-sm w-full max-w-full">
-              <QRCodeCanvas 
+            <div className="flex justify-center items-center p-2.5 sm:p-3 rounded-2xl shadow-sm w-full max-w-full" style={{ background: '#fff8ee' }}>
+              <QRCodeCanvas
                 value={qrValue}
                 size={qrSize}
                 level="L"
+                bgColor="#fff8ee"
+                fgColor="#201a14"
                 className="w-auto h-auto max-w-full"
                 style={{ maxWidth: '100%', height: 'auto' }}
               />
@@ -158,7 +163,7 @@ export const QRModal = memo(({ link, open, onOpenChange }: QRModalProps) => {
 
           {/* Link Info */}
           <div className="w-full p-2.5 sm:p-3 rounded-lg bg-muted/30 flex items-center gap-2 text-sm">
-            <div className="page-badge px-1.5 sm:px-2 py-0.5 sm:py-1 rounded bg-primary text-primary-foreground">
+            <div className="fx-logo-mark page-badge px-2 py-0.5 rounded-lg text-white">
               {protocolBadge}
             </div>
             {link.emoji && (

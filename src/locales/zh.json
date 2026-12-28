@@ -1,7 +1,13 @@
 {
   "brand": {
-    "name": "PasarGuard",
-    "tagline": "抵抗审查"
+    "name": "NetRon",
+    "tagline": "高速稳定的订阅服务",
+    "madeByPrefix": "由",
+    "madeBySuffix": "团队制作"
+  },
+  "reminder": {
+    "title": "提醒：",
+    "body": "为避免断连，请每天在客户端应用中更新您的订阅链接。"
   },
   "dashboard": {
     "title": "用户仪表板",
@@ -25,7 +31,9 @@
     "available": "可用",
     "supportUrl": "支持",
     "announcement": "公告",
-    "viewAnnouncement": "查看公告"
+    "viewAnnouncement": "查看公告",
+    "remainingShort": "剩余",
+    "of": "/"
   },
   "config": {
     "title": "配置链接",

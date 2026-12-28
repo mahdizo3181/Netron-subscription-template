@@ -1,7 +1,13 @@
 {
   "brand": {
-    "name": "PasarGuard",
-    "tagline": "Censorship Resistant"
+    "name": "NetRon",
+    "tagline": "Fast & Reliable Subscription Service",
+    "madeByPrefix": "Made by",
+    "madeBySuffix": "Team"
+  },
+  "reminder": {
+    "title": "Reminder:",
+    "body": "To avoid disconnection, update your subscription link daily inside your client app."
   },
   "dashboard": {
     "title": "User Dashboard",
@@ -25,7 +31,9 @@
     "available": "Available",
     "supportUrl": "Support",
     "announcement": "Announcement",
-    "viewAnnouncement": "View Announcement"
+    "viewAnnouncement": "View Announcement",
+    "remainingShort": "Remaining",
+    "of": "of"
   },
   "config": {
     "title": "Configuration Links",

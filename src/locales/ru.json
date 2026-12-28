@@ -1,7 +1,13 @@
 {
   "brand": {
-    "name": "PasarGuard",
-    "tagline": "Защита от цензуры"
+    "name": "NetRon",
+    "tagline": "Быстрый и надёжный сервис подписки",
+    "madeByPrefix": "Создано командой",
+    "madeBySuffix": ""
+  },
+  "reminder": {
+    "title": "Напоминание:",
+    "body": "Чтобы избежать отключения, ежедневно обновляйте ссылку подписки в вашем клиентском приложении."
   },
   "dashboard": {
     "title": "Панель пользователя",
@@ -25,7 +31,9 @@
     "available": "Доступно",
     "supportUrl": "Поддержка",
     "announcement": "Объявление",
-    "viewAnnouncement": "Просмотреть объявление"
+    "viewAnnouncement": "Просмотреть объявление",
+    "remainingShort": "Осталось",
+    "of": "из"
   },
   "config": {
     "title": "Ссылки конфигурации",

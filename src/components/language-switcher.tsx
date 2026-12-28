@@ -15,7 +15,7 @@ export const LanguageSwitcher: React.FC = () => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon">
+        <Button variant="ghost" size="icon" className="fx-btn-ghost h-9 w-9 sm:h-10 sm:w-10 rounded-xl cursor-pointer">
           <Languages className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>

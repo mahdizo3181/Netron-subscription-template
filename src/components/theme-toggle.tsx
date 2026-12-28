@@ -19,9 +19,9 @@ export function ThemeToggle() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" className="transition-colors duration-200">
-          <Sun className="transition-all duration-300 ease-in-out dark:hidden" />
-          <Moon className="hidden transition-all duration-300 ease-in-out dark:block" />
+        <Button variant="ghost" size="icon" className="fx-btn-ghost h-9 w-9 sm:h-10 sm:w-10 rounded-xl cursor-pointer">
+          <Sun className="h-4 w-4 transition-all duration-300 ease-in-out dark:hidden" />
+          <Moon className="hidden h-4 w-4 transition-all duration-300 ease-in-out dark:block" />
           <span className="sr-only">{t('theme.toggle', 'Toggle theme')}</span>
         </Button>
       </DropdownMenuTrigger>

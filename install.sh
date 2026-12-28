@@ -1,20 +1,32 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+REPO="mahdizo3181/Netron-subscription-template"
 LANG_CODE="fa"
 VERSION="latest"
+LOCAL_FILE=""
 DEST_DIR="/var/lib/pasarguard/templates/subscription"
 DEST_FILE="${DEST_DIR}/index.html"
 ENV_FILE="/opt/pasarguard/.env"
 
 usage() {
   cat <<'EOF'
-Usage: install.sh [--lang en|fa|zh|ru] [--version latest|<tag>]
+NetRon PasarGuard Subscription Template Installer
+
+Usage:
+  install.sh [--lang en|fa|zh|ru] [--version latest|<tag>] [--file <path/to/index.html>]
+
+Options:
+  --lang      Default fallback language (en|fa|zh|ru). Default: fa
+  --version   Release tag to download (e.g. v1.0.0) or 'latest'. Default: latest
+  --file      Install from a local built index.html (e.g. dist/index.html)
+  -h, --help  Show this help message
 
 Examples:
-  install.sh
-  install.sh --lang en
-  install.sh --lang fa --version v2.0.0
+  sudo bash install.sh
+  sudo bash install.sh --lang fa
+  sudo bash install.sh --lang en --version v1.0.0
+  sudo bash install.sh --file dist/index.html
 EOF
 }
 
@@ -34,6 +46,14 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       VERSION="$2"
+      shift 2
+      ;;
+    --file)
+      if [[ $# -lt 2 ]]; then
+        echo "Error: --file needs a path to index.html." >&2
+        exit 1
+      fi
+      LOCAL_FILE="$2"
       shift 2
       ;;
     -h|--help)
@@ -57,29 +77,40 @@ case "${LANG_CODE}" in
 esac
 
 if [[ -z "${VERSION}" ]]; then
-  echo "Error: version cannot be empty. Use 'latest' or a release tag like 'v2.0.0'." >&2
+  echo "Error: version cannot be empty. Use 'latest' or a release tag like 'v1.0.0'." >&2
   exit 1
-fi
-
-RELEASE_PATH="latest/download"
-if [[ "${VERSION}" != "latest" ]]; then
-  RELEASE_PATH="download/${VERSION}"
-fi
-
-URL="https://github.com/PasarGuard/subscription-template/releases/${RELEASE_PATH}/${LANG_CODE}.html"
-if [[ "${LANG_CODE}" == "fa" ]]; then
-  URL="https://github.com/PasarGuard/subscription-template/releases/${RELEASE_PATH}/index.html"
 fi
 
 mkdir -p "${DEST_DIR}"
 
-if command -v wget >/dev/null 2>&1; then
-  wget -q -O "${DEST_FILE}" "${URL}"
-elif command -v curl >/dev/null 2>&1; then
-  curl -fsSL "${URL}" -o "${DEST_FILE}"
+if [[ -n "${LOCAL_FILE}" ]]; then
+  if [[ ! -f "${LOCAL_FILE}" ]]; then
+    echo "Error: local file not found: ${LOCAL_FILE}" >&2
+    exit 1
+  fi
+  cp "${LOCAL_FILE}" "${DEST_FILE}"
+  INSTALL_SOURCE="local file (${LOCAL_FILE})"
 else
-  echo "Error: neither wget nor curl is installed." >&2
-  exit 1
+  RELEASE_PATH="latest/download"
+  if [[ "${VERSION}" != "latest" ]]; then
+    RELEASE_PATH="download/${VERSION}"
+  fi
+
+  URL="https://github.com/${REPO}/releases/${RELEASE_PATH}/${LANG_CODE}.html"
+  if [[ "${LANG_CODE}" == "fa" ]]; then
+    URL="https://github.com/${REPO}/releases/${RELEASE_PATH}/index.html"
+  fi
+
+  echo "Downloading NetRon template from: ${URL}"
+  if command -v wget >/dev/null 2>&1; then
+    wget -q -O "${DEST_FILE}" "${URL}"
+  elif command -v curl >/dev/null 2>&1; then
+    curl -fsSL "${URL}" -o "${DEST_FILE}"
+  else
+    echo "Error: neither wget nor curl is installed." >&2
+    exit 1
+  fi
+  INSTALL_SOURCE="GitHub Release (${LANG_CODE}, ${VERSION})"
 fi
 
 mkdir -p "$(dirname "${ENV_FILE}")"
@@ -99,8 +130,8 @@ fi
 
 if command -v pasarguard >/dev/null 2>&1; then
   pasarguard restart
-  echo "Installed template (${LANG_CODE}, ${VERSION}) and restarted PasarGuard."
+  echo "Installed NetRon template from ${INSTALL_SOURCE} and restarted PasarGuard."
 else
-  echo "Installed template (${LANG_CODE}, ${VERSION}) at ${DEST_FILE}."
-  echo "pasarguard command not found, restart service manually."
+  echo "Installed NetRon template from ${INSTALL_SOURCE} at ${DEST_FILE}."
+  echo "pasarguard command not found; restart PasarGuard manually to apply changes."
 fi

@@ -1,22 +1,18 @@
-# PasarGuard Subscription Template
+# NetRon Subscription Template for PasarGuard
 
-Responsive subscription page template for PasarGuard.
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/PasarGuard/subscription-template/refs/heads/main/screenshots/en.png" alt="English UI" width="40%">
-  <img src="https://raw.githubusercontent.com/PasarGuard/subscription-template/refs/heads/main/screenshots/fa.png" alt="Persian UI" width="30%">
-</p>
+Responsive subscription page template with the custom **NetRon orange & outline fox** theme for **PasarGuard**.
 
 ## Features
 
-- Languages: `en`, `fa`, `zh`, `ru`
-- User can switch language in UI
-- Responsive layout
-- Dark mode
-- QR code for connection links
-- Copy links/configs in one click, with Base64 copy available only in the QR modal
-- WireGuard links can be copied as native config or downloaded as `.conf`
-- [Appearance customization](#appearance-customization)
+- Custom **NetRon** identity with orange accents (`#FF6B00` → `#FFB347`) and minimalist outline fox mark
+- Default dark mode (`#0F0F11`) and warm cream light mode (`#FBF7F2`)
+- Glass status card with compact corner status glow: **Active** (orange), **On Hold** (violet), **Limited** (red), **Expired** (rose), **Disabled** (slate)
+- White-label daily subscription update reminder banner (reseller-safe, no channel link)
+- Automatic support link and announcement rendering from PasarGuard panel headers
+- 6-range usage area chart styled with NetRon orange gradient
+- Prominent `SUB` link, one-click copy, QR modal (with Base64 copy), and WireGuard `.conf` download
+- Auto-detected OS client apps accordion
+- Multilingual UI: `fa` (default), `en`, `ru`, `zh`
 
 ## Compatibility
 
@@ -25,26 +21,42 @@ Responsive subscription page template for PasarGuard.
 | `v2` | `v3` |
 | Other versions | `v2`, `v1` |
 
-## Quick Start (Recommended)
+## Quick Install (Recommended — from GitHub Release)
 
-Run installer script (choose your fallback language):
+> Publish a GitHub Release in `mahdizo3181/Netron-subscription-template` first so GitHub Actions builds and attaches `index.html` and locale assets.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/PasarGuard/subscription-template/main/install.sh | sudo bash -s -- --lang fa
+curl -fsSL https://raw.githubusercontent.com/mahdizo3181/Netron-subscription-template/main/install.sh | sudo bash -s -- --lang fa
 ```
 
-Supported values for `--lang`: `en`, `fa`, `zh`, `ru`
-Supported values for `--version`: `latest` (default) or a release tag like `v2.0.0`
-To install a specific release, add `--version <tag>`.
+Supported `--lang` values: `fa` (default), `en`, `zh`, `ru`  
+Supported `--version` values: `latest` (default) or a release tag like `v1.0.0`
+
+## Build & Install From Source
+
+```sh
+git clone https://github.com/mahdizo3181/Netron-subscription-template.git
+cd Netron-subscription-template
+npm install --legacy-peer-deps
+npm run build
+sudo bash install.sh --file dist/index.html
+```
+
+Or using Bun:
+
+```sh
+bun install
+bun run build
+sudo bash install.sh --file dist/index.html
+```
 
 ## Manual Install
 
-1. Download template:
+1. Copy the built file (`dist/index.html`):
 
 ```sh
 sudo mkdir -p /var/lib/pasarguard/templates/subscription
-sudo wget -O /var/lib/pasarguard/templates/subscription/index.html \
-https://github.com/PasarGuard/subscription-template/releases/latest/download/index.html
+sudo cp dist/index.html /var/lib/pasarguard/templates/subscription/index.html
 ```
 
 2. Configure PasarGuard in `/opt/pasarguard/.env`:
@@ -54,37 +66,21 @@ CUSTOM_TEMPLATES_DIRECTORY="/var/lib/pasarguard/templates/"
 SUBSCRIPTION_PAGE_TEMPLATE="subscription/index.html"
 ```
 
-3. Restart:
+3. Restart PasarGuard:
 
 ```sh
 pasarguard restart
 ```
 
-## Build From Source
-
-```sh
-git clone https://github.com/PasarGuard/subscription-template.git
-cd subscription-template
-bun install
-bun run build
-```
-
-Use the built file:
-
-```sh
-sudo cp dist/index.html /var/lib/pasarguard/templates/subscription/index.html
-```
-
-<a id="appearance-customization"></a>
-
 ## Appearance Customization
 
-Set these in `.env` and build again:
+Set these in `.env` and rebuild:
 
 ```dotenv
-VITE_PRIMARY_COLOR_LIGHT=oklch(0.48 0.11 250)
-VITE_PRIMARY_COLOR_DARK=oklch(0.60 0.12 250)
-VITE_BORDER_RADIUS=0.65rem
+VITE_FALLBACK_LANGUAGE=fa
+VITE_PRIMARY_COLOR_LIGHT=#ea580c
+VITE_PRIMARY_COLOR_DARK=#ff7a18
+VITE_BORDER_RADIUS=0.9rem
 ```
 
 ## Other Languages

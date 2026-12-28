@@ -1,7 +1,13 @@
 {
   "brand": {
-    "name": "پاسارگارد",
-    "tagline": "مقاوم در برابر سانسور"
+    "name": "NetRon",
+    "tagline": "سرویس اشتراک سریع و پایدار",
+    "madeByPrefix": "ساخته‌شده توسط تیم",
+    "madeBySuffix": ""
+  },
+  "reminder": {
+    "title": "یادآوری:",
+    "body": "برای جلوگیری از قطعی، لینک اشتراک خود را روزانه در برنامه کانفیگ‌خوان به‌روزرسانی کنید."
   },
   "dashboard": {
     "title": "داشبورد کاربری",
@@ -25,7 +31,9 @@
     "available": "در دسترس",
     "supportUrl": "پشتیبانی",
     "announcement": "اعلان",
-    "viewAnnouncement": "مشاهده اعلان"
+    "viewAnnouncement": "مشاهده اعلان",
+    "remainingShort": "باقی‌مانده",
+    "of": "از"
   },
   "config": {
     "title": "لینک کانفیگ ها",

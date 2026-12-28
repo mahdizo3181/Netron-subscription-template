@@ -10,8 +10,9 @@ import { TrafficChart } from '@/components/traffic-chart';
 import { ConnectionLinks } from '@/components/connection-links';
 import { ProminentSubscriptionLink } from '@/components/prominent-subscription-link';
 import { AppsList } from '@/components/AppsList';
-import { formatRelativeExpiry, formatDate } from '@/lib/dateFormatter';
-import { RefreshCcw, Bell } from 'lucide-react';
+import { FoxLogo } from '@/components/fox-logo';
+import { formatRelativeExpiry, formatDate, formatTimeAgo } from '@/lib/dateFormatter';
+import { RefreshCcw, Bell, Info, X, Database, Calendar, Activity, Smartphone } from 'lucide-react';
 import { useDir } from '@/hooks/useDir';
 import { cn } from './lib/utils';
 import type { UsageDataPoint } from '@/types/user';
@@ -26,12 +27,62 @@ const getChartUsageData = (stats: unknown): UsageDataPoint[] => {
   return Object.values(stats).find(isUsageDataSeries) ?? [];
 };
 
+const RING_RADIUS = 66;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+const STATUS_STYLES = {
+  active: {
+    color: 'text-[#ea580c] dark:text-[#ff8c00]',
+    dot: 'bg-[#ea580c] dark:bg-[#ff8c00]',
+    badge: 'bg-[#ff6b00]/10 dark:bg-[#ff8c00]/15 border-[#ea580c]/30 dark:border-[#ff8c00]/35 text-[#c2410c] dark:text-[#ffb347]',
+    ringStroke: 'var(--fx-orange-2)',
+    remainingColor: 'text-[#ea580c] dark:text-[#ffb347]',
+    glowClass: 'hero-status-active',
+    ping: true,
+  },
+  on_hold: {
+    color: 'text-[#7c3aed] dark:text-[#a78bfa]',
+    dot: 'bg-[#7c3aed] dark:bg-[#a78bfa]',
+    badge: 'bg-[#8b5cf6]/10 dark:bg-[#8b5cf6]/15 border-[#7c3aed]/30 dark:border-[#a78bfa]/35 text-[#6d28d9] dark:text-[#c4b5fd]',
+    ringStroke: '#a78bfa',
+    remainingColor: 'text-[#6d28d9] dark:text-[#c4b5fd]',
+    glowClass: 'hero-status-on_hold',
+    ping: false,
+  },
+  limited: {
+    color: 'text-[#dc2626] dark:text-[#ef4444]',
+    dot: 'bg-[#dc2626] dark:bg-[#ef4444]',
+    badge: 'bg-[#ef4444]/10 dark:bg-[#ef4444]/15 border-[#dc2626]/30 dark:border-[#ef4444]/35 text-[#b91c1c] dark:text-[#fca5a5]',
+    ringStroke: '#ef4444',
+    remainingColor: 'text-[#dc2626] dark:text-[#f87171]',
+    glowClass: 'hero-status-limited',
+    ping: false,
+  },
+  expired: {
+    color: 'text-[#e11d48] dark:text-[#fb7185]',
+    dot: 'bg-[#e11d48] dark:bg-[#fb7185]',
+    badge: 'bg-[#f43f5e]/10 dark:bg-[#f43f5e]/15 border-[#e11d48]/30 dark:border-[#f43f5e]/35 text-[#be123c] dark:text-[#fda4af]',
+    ringStroke: '#f43f5e',
+    remainingColor: 'text-muted-foreground',
+    glowClass: 'hero-status-expired',
+    ping: false,
+  },
+  disabled: {
+    color: 'text-[#52525b] dark:text-[#94a3b8]',
+    dot: 'bg-[#52525b] dark:bg-[#94a3b8]',
+    badge: 'bg-[#71717a]/10 dark:bg-[#94a3b8]/15 border-[#71717a]/25 dark:border-[#94a3b8]/30 text-[#3f3f46] dark:text-[#cbd5e1]',
+    ringStroke: '#71717a',
+    remainingColor: 'text-muted-foreground',
+    glowClass: 'hero-status-disabled',
+    ping: false,
+  },
+} as const;
+
 function App() {
   const { t, i18n } = useTranslation();
   useLanguage();
   const [timeRange, setTimeRange] = useState('7d');
-
-
+  const [showReminder, setShowReminder] = useState(true);
 
   const { startTime, period } = useMemo(() => {
     const now = new Date();
@@ -39,27 +90,27 @@ function App() {
     let selectedPeriod = 'hour';
 
     switch (timeRange) {
-      case "1h":
+      case '1h':
         start.setTime(now.getTime() - 1 * 60 * 60 * 1000);
         selectedPeriod = 'minute';
         break;
-      case "12h":
+      case '12h':
         start.setTime(now.getTime() - 12 * 60 * 60 * 1000);
         selectedPeriod = 'hour';
         break;
-      case "24h":
+      case '24h':
         start.setTime(now.getTime() - 24 * 60 * 60 * 1000);
         selectedPeriod = 'hour';
         break;
-      case "7d":
+      case '7d':
         start.setTime(now.getTime() - 7 * 24 * 60 * 60 * 1000);
         selectedPeriod = 'day';
         break;
-      case "30d":
+      case '30d':
         start.setTime(now.getTime() - 30 * 24 * 60 * 60 * 1000);
         selectedPeriod = 'day';
         break;
-      case "90d":
+      case '90d':
         start.setTime(now.getTime() - 90 * 24 * 60 * 60 * 1000);
         selectedPeriod = 'day';
         break;
@@ -74,40 +125,31 @@ function App() {
   const { data, headers, error, isLoading, isValidating, refresh } = useUserInfo();
   const { data: configData } = useConfigData();
 
-  // Check if we have initial/fallback data to use even if there's an error
   const hasInitialData = typeof window !== 'undefined' && window.__INITIAL_DATA__?.user;
   const hasData = data || hasInitialData;
   const effectiveData = data || (hasInitialData ? window.__INITIAL_DATA__?.user : undefined);
 
-  // Get raw announce header value
   const rawAnnounceHeader = useMemo(() => {
     if (!headers) return null;
     return headers.announce ?? null;
   }, [headers]);
 
-  // Decode announcement message (can be URL-encoded or base64)
   const announcementMessage = useMemo(() => {
     if (!rawAnnounceHeader || typeof rawAnnounceHeader !== 'string') return null;
 
     const announce = rawAnnounceHeader;
 
-    // Check if it's base64 encoded (format: "base64:...")
     if (announce.startsWith('base64:')) {
       try {
-        const base64Data = announce.substring(7).trim(); // Remove "base64:" prefix and trim whitespace
+        const base64Data = announce.substring(7).trim();
         if (!base64Data) return null;
-
-        // Decode base64
-        const decoded = decodeURIComponent(escape(atob(base64Data)));
-        return decoded;
-      } catch (error) {
-        console.warn('Failed to decode base64 announcement:', error, 'Raw value:', announce);
-        // If decoding fails, return the original value without the prefix
+        return decodeURIComponent(escape(atob(base64Data)));
+      } catch (err) {
+        console.warn('Failed to decode base64 announcement:', err, 'Raw value:', announce);
         return announce.substring(7);
       }
     }
 
-    // Otherwise, try URL decoding
     try {
       return decodeURIComponent(announce);
     } catch {
@@ -125,9 +167,9 @@ function App() {
     return hasMessage || !!announceUrl;
   }, [announcementMessage, announceUrl]);
 
-  // Fetch chart data independently - don't wait for user info
   const { chartData, chartError } = useChartData(startTime, period, true);
   const dir = useDir();
+
   const normalizedStatus = useMemo(() => {
     if (!effectiveData?.status) return 'active';
     const status = String(effectiveData.status).toLowerCase();
@@ -135,29 +177,27 @@ function App() {
     return validStatuses.includes(status) ? status : 'active';
   }, [effectiveData?.status]);
 
-
-  // Calculate usage percentage
   const usagePercentage = useMemo(() => {
-    if (!effectiveData || !effectiveData.data_limit || effectiveData.data_limit === 0 || !effectiveData.used_traffic) return 0;
+    if (!effectiveData || !effectiveData.data_limit || effectiveData.data_limit === 0 || !effectiveData.used_traffic) {
+      return 0;
+    }
     const percentage = (effectiveData.used_traffic / effectiveData.data_limit) * 100;
     return Math.min(isNaN(percentage) ? 0 : percentage, 100);
   }, [effectiveData]);
 
-  // Calculate expiry information
   const expiryInfo = useMemo(() => {
     if (!effectiveData) return { status: '', time: '', isExpired: false };
 
-    // For on_hold status, show available duration instead of expiry
     if (effectiveData.status === 'on_hold') {
       if (!effectiveData.on_hold_expire_duration || effectiveData.on_hold_expire_duration === 0) {
         return {
           status: t('userInfo.available'),
           time: t('userInfo.noTimeLimit'),
-          isExpired: false
+          isExpired: false,
         };
       }
 
-      const days = Math.floor(effectiveData.on_hold_expire_duration / 86400); // Convert seconds to days
+      const days = Math.floor(effectiveData.on_hold_expire_duration / 86400);
       const hours = Math.floor((effectiveData.on_hold_expire_duration % 86400) / 3600);
 
       let timeText = '';
@@ -173,24 +213,18 @@ function App() {
       return {
         status: t('userInfo.available'),
         time: timeText,
-        isExpired: false
+        isExpired: false,
       };
     }
 
     return formatRelativeExpiry(effectiveData.expire, t);
   }, [effectiveData, t]);
 
-  // Status color mapping
-  const statusConfig = {
-    active: { color: 'text-green-500', bgColor: '', borderColor: '', glow: '' },
-    disabled: { color: 'text-gray-500', bgColor: 'bg-gray-500/10', borderColor: 'border-gray-500/20', glow: 'shadow-gray-500/50' },
-    limited: { color: 'text-red-500', bgColor: 'bg-red-500/10', borderColor: 'border-red-500/20', glow: 'shadow-red-500/50' },
-    expired: { color: 'text-yellow-500', bgColor: 'bg-yellow-500/10', borderColor: 'border-yellow-500/20', glow: 'shadow-yellow-500/50' },
-    on_hold: { color: 'text-violet-500', bgColor: 'bg-violet-500/10', borderColor: 'border-violet-500/20', glow: 'shadow-violet-500/50' },
-  };
+  const isUserOnline = useMemo(() => {
+    if (!effectiveData?.online_at) return false;
+    return formatTimeAgo(effectiveData.online_at, t).isOnline;
+  }, [effectiveData?.online_at, t]);
 
-
-  // Format bytes to human-readable
   const formatBytes = (bytes: number) => {
     if (!bytes || bytes === 0 || isNaN(bytes)) return '0 B';
     const k = 1024;
@@ -201,15 +235,24 @@ function App() {
     return `${value.toFixed(2)} ${sizes[i]}`;
   };
 
-  // Show loading only if we have no data at all (not even initial data) and are still loading
+  const formatBytesCompact = (bytes: number) => {
+    if (!bytes || bytes === 0 || isNaN(bytes)) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    if (i < 0 || i >= sizes.length) return '0 B';
+    const value = bytes / Math.pow(k, i);
+    return `${value >= 100 ? value.toFixed(0) : value.toFixed(1)} ${sizes[i]}`;
+  };
+
   if (isLoading && !hasData) {
     return (
       <Layout>
-        <div className="flex items-center justify-center min-h-screen">
+        <div className="flex items-center justify-center min-h-[80vh]">
           <div className="relative">
-            <div className="w-20 h-20 border-4 border-muted border-t-primary rounded-full animate-spin"></div>
+            <div className="w-20 h-20 border-4 border-muted border-t-primary rounded-full animate-spin" />
             <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-10 h-10 bg-primary/20 rounded-full animate-pulse"></div>
+              <FoxLogo className="w-8 h-8 text-primary animate-pulse" />
             </div>
           </div>
         </div>
@@ -217,16 +260,16 @@ function App() {
     );
   }
 
-  // Only show error page if we have no data at all (not even initial/fallback) and we're not loading/retrying
-  // If we have data (even from initial/fallback), continue showing it and retry in background
   if (error && !hasData && !isLoading && !isValidating) {
     return (
       <Layout>
-        <div className="flex items-center justify-center min-h-screen">
-          <div className="text-center space-y-6 animate-fadeIn p-8 rounded-3xl bg-card border shadow-lg max-w-md">
-            <div className="text-6xl">⚠️</div>
-            <p className="text-2xl font-bold text-destructive">{t('dashboard.error')}</p>
-            <p className="text-muted-foreground">{error.message}</p>
+        <div className="flex items-center justify-center min-h-[80vh] px-4">
+          <div className="fx-glass text-center space-y-5 p-8 rounded-3xl max-w-md w-full">
+            <div className="mx-auto w-14 h-14 rounded-2xl fx-logo-mark flex items-center justify-center text-white">
+              <FoxLogo className="w-8 h-8" />
+            </div>
+            <p className="text-xl font-bold text-destructive">{t('dashboard.error')}</p>
+            <p className="text-sm text-muted-foreground">{error.message}</p>
           </div>
         </div>
       </Layout>
@@ -235,332 +278,402 @@ function App() {
 
   if (!effectiveData) return null;
 
-  const statusStyle = statusConfig[normalizedStatus as keyof typeof statusConfig] || statusConfig.disabled;
+  const statusStyle = STATUS_STYLES[normalizedStatus as keyof typeof STATUS_STYLES] || STATUS_STYLES.disabled;
+  const hasDataLimit = Boolean(effectiveData.data_limit && effectiveData.data_limit > 0);
+  const remainingBytes = hasDataLimit
+    ? Math.max(0, (effectiveData.data_limit || 0) - (effectiveData.used_traffic || 0))
+    : 0;
 
   return (
     <Layout>
-      <div className="relative min-h-screen overflow-hidden">
-        {/* Background Elements */}
-        <div className="fixed inset-0 bg-grid-pattern opacity-[0.02] pointer-events-none"></div>
-        <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="fixed bottom-0 left-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="container relative px-4 pt-7 sm:pt-10 pb-8 mx-auto max-w-7xl space-y-5 sm:space-y-6">
+        {/* Header: NetRon Fox Mark + Brand + User/Online + Tools */}
+        <header className="flex items-center justify-between gap-3 animate-fadeIn">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="fx-logo-mark relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-white shrink-0">
+              <FoxLogo className="w-7 h-7 sm:w-8 sm:h-8" />
+              <span
+                className={cn(
+                  'absolute -bottom-0.5 -left-0.5 w-3.5 h-3.5 rounded-full border-2 border-background',
+                  isUserOnline ? 'bg-green-500 fx-live-dot' : 'bg-[#ff8c00] fx-live-dot'
+                )}
+              />
+            </div>
 
-        {/* Hero Section */}
-        <div className="relative">
-          <div className="container relative px-4 pt-12 mx-auto max-w-7xl">
-            {/* Header */}
-            <div className="flex sm:items-center sm:justify-between gap-4 sm:gap-0 mb-8 sm:mb-12 animate-fadeIn">
-              <div className="flex-1 min-w-0">
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold mb-2 text-foreground">
-                  {t('dashboard.title')}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="fx-brand-text text-xl sm:text-2xl font-extrabold tracking-tight leading-tight">
+                  {t('brand.name')}
                 </h1>
-                <div className="flex min-w-0 items-center gap-2 text-end sm:gap-3">
-                  <div className="flex min-w-0 max-w-full items-center gap-2 sm:gap-3">
-                    <p
-                      dir="ltr"
-                      title={effectiveData.username}
-                      className="max-w-[45vw] truncate text-start text-sm font-medium text-muted-foreground sm:max-w-[16rem] sm:text-base md:max-w-[20rem] lg:max-w-[24rem]"
-                    >
-                      {effectiveData.username}
-                    </p>
-                    <div className="shrink-0">
-                      <OnlineBadge lastOnline={effectiveData.online_at} showText />
-                    </div>
-                  </div>
-                  {/* Refresh Indicator */}
-                  <button
-                    onClick={() => {
-                      if (!isValidating && normalizedStatus !== 'disabled') {
-                        refresh();
-                      }
-                    }}
-                    disabled={isValidating || normalizedStatus === 'disabled'}
-                    className="shrink-0 cursor-pointer rounded-sm focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:cursor-not-allowed disabled:opacity-50 hover:opacity-80 transition-opacity"
-                    title={normalizedStatus === 'disabled' ? 'Account disabled' : 'Refresh data'}
-                    aria-label={normalizedStatus === 'disabled' ? 'Account disabled' : 'Refresh data'}
-                  >
-                    <RefreshCcw
-                      className={`w-4 h-4 transition-all duration-500 ${isValidating ? 'animate-spin text-primary' : normalizedStatus === 'disabled' ? 'text-muted-foreground/50' : 'text-muted-foreground hover:text-primary'}`}
-                    />
-                  </button>
-                </div>
+                <span
+                  className="text-xs px-2 py-0.5 rounded-full font-medium border hidden sm:inline-flex"
+                  style={{
+                    background: 'var(--fx-sub-bg)',
+                    color: 'var(--fx-orange-3)',
+                    borderColor: 'var(--fx-border-orange)',
+                  }}
+                >
+                  {t('dashboard.title')}
+                </span>
               </div>
-              <div className="flex items-center gap-2 sm:gap-3">
-                <LanguageSwitcher />
-                <ThemeToggle />
+
+              <div className="flex min-w-0 items-center gap-2 mt-1 flex-wrap">
+                <p
+                  dir="ltr"
+                  title={effectiveData.username}
+                  className="max-w-[44vw] truncate text-start text-xs sm:text-sm font-semibold text-foreground sm:max-w-[16rem] md:max-w-[20rem]"
+                >
+                  {effectiveData.username}
+                </p>
+                <div className="shrink-0">
+                  <OnlineBadge lastOnline={effectiveData.online_at} showText />
+                </div>
+                <button
+                  onClick={() => {
+                    if (!isValidating && normalizedStatus !== 'disabled') {
+                      refresh();
+                    }
+                  }}
+                  disabled={isValidating || normalizedStatus === 'disabled'}
+                  className="shrink-0 cursor-pointer rounded-lg p-1 focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:cursor-not-allowed disabled:opacity-50 hover:opacity-80 transition-opacity"
+                  title={normalizedStatus === 'disabled' ? 'Account disabled' : 'Refresh data'}
+                  aria-label={normalizedStatus === 'disabled' ? 'Account disabled' : 'Refresh data'}
+                >
+                  <RefreshCcw
+                    className={cn(
+                      'w-3.5 h-3.5 transition-all duration-500',
+                      isValidating
+                        ? 'animate-spin text-primary'
+                        : normalizedStatus === 'disabled'
+                          ? 'text-muted-foreground/50'
+                          : 'text-muted-foreground hover:text-primary'
+                    )}
+                  />
+                </button>
               </div>
             </div>
+          </div>
 
-            {/* Announcements */}
-            {hasAnnouncement && (
-              <div className="mb-6 sm:mb-8 animate-fadeIn">
-                <div className="p-4 rounded-2xl border bg-gradient-to-r from-primary/10 to-primary/5 border-primary/20 hover:shadow-lg transition-all duration-300">
-                  <div className="flex items-start gap-3">
-                    <div className="shrink-0 mt-0.5">
-                      <Bell className="w-5 h-5 text-primary" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="page-label mb-1 text-foreground">
-                        {t('userInfo.announcement')}
-                      </div>
-                      {announcementMessage && (
-                        <p className="page-meta mb-2 whitespace-pre-wrap break-words">
-                          {announcementMessage}
-                        </p>
-                      )}
-                      {announceUrl && (
-                        <a
-                          href={announceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-sm text-primary hover:underline font-medium"
-                        >
-                          {t('userInfo.viewAnnouncement')}
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                          </svg>
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <LanguageSwitcher />
+            <ThemeToggle />
+          </div>
+        </header>
+
+        {/* White-label Reminder Banner (safe for resellers — no channel link) */}
+        {showReminder && (
+          <div
+            className="flex items-center gap-3 px-4 py-3 rounded-2xl border animate-fadeIn"
+            style={{
+              background: 'var(--fx-notice-bg)',
+              borderColor: 'var(--fx-notice-border)',
+            }}
+          >
+            <div
+              className="shrink-0 w-6 h-6 rounded-lg flex items-center justify-center"
+              style={{ background: 'rgba(255, 140, 0, 0.18)', color: 'var(--fx-orange-2)' }}
+            >
+              <Info className="w-3.5 h-3.5" />
+            </div>
+            <p className="flex-1 min-w-0 text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--fx-notice-text)' }}>
+              <span className="font-bold" style={{ color: 'var(--fx-orange-2)' }}>
+                {t('reminder.title')}{' '}
+              </span>
+              {t('reminder.body')}
+            </p>
+            <button
+              onClick={() => setShowReminder(false)}
+              className="shrink-0 opacity-60 hover:opacity-100 cursor-pointer p-1 rounded-md transition-opacity"
+              style={{ color: 'var(--fx-notice-text)' }}
+              aria-label="Close reminder"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Optional Panel Announcement (from PasarGuard announce header) */}
+        {hasAnnouncement && (
+          <div
+            className="flex items-start gap-3 px-4 py-3 rounded-2xl border animate-fadeIn"
+            style={{
+              background: 'var(--fx-notice-bg)',
+              borderColor: 'var(--fx-notice-border)',
+            }}
+          >
+            <div
+              className="shrink-0 mt-0.5 w-6 h-6 rounded-lg flex items-center justify-center"
+              style={{ background: 'rgba(255, 140, 0, 0.18)', color: 'var(--fx-orange-2)' }}
+            >
+              <Bell className="w-3.5 h-3.5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="text-xs sm:text-sm font-bold mb-0.5" style={{ color: 'var(--fx-orange-2)' }}>
+                {t('userInfo.announcement')}
               </div>
+              {announcementMessage && (
+                <p className="text-xs sm:text-sm whitespace-pre-wrap break-words" style={{ color: 'var(--fx-notice-text)' }}>
+                  {announcementMessage}
+                </p>
+              )}
+              {announceUrl && (
+                <a
+                  href={announceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 mt-1 text-xs sm:text-sm font-semibold underline underline-offset-4 hover:opacity-80"
+                  style={{ color: 'var(--fx-orange-2)' }}
+                >
+                  {t('userInfo.viewAnnouncement')}
+                </a>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Hero Status Card + 3 Side Stat Cards */}
+        <section className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
+          {/* Main Status Card (2 cols) */}
+          <div
+            className={cn(
+              'lg:col-span-2 fx-glass relative rounded-3xl p-5 sm:p-7 overflow-hidden flex flex-col justify-between animate-fadeIn',
+              statusStyle.glowClass
             )}
+          >
+            <FoxLogo
+              className={cn('fox-watermark', dir === 'rtl' ? '-left-[18px]' : '-right-[18px]')}
+            />
 
-            {/* Status Hero Card */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8">
-              {/* Main Status Card */}
-              <div className={`lg:col-span-2 relative p-4 sm:p-6 lg:p-8 rounded-2xl sm:rounded-3xl border ${statusStyle.borderColor} bg-card shadow-lg animate-fadeIn hover:shadow-xl transition-all duration-300`}>
-                <div className={`absolute inset-0 ${statusStyle.bgColor} rounded-2xl sm:rounded-3xl -z-10`}></div>
-                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 sm:gap-3 mb-2">
-                      <span className={`text-2xl sm:text-3xl lg:text-4xl font-bold ${statusStyle.color}`}>
-                        {t(`status.${normalizedStatus}`).toUpperCase()}
-                      </span>
-                      <div className={`w-2 h-2 sm:w-3 sm:h-3 rounded-full ${statusStyle.color.replace('text-', 'bg-')} animate-pulse`}></div>
-                    </div>
-                  </div>
-                  <div className="">
-                    <div className={`page-label ${expiryInfo.isExpired ? 'text-destructive' : 'text-muted-foreground'}`}>
-                      {expiryInfo.status}
-                    </div>
-                    <p className="page-metric-value">{expiryInfo.time}</p>
-                  </div>
+            <div className="relative z-10 flex flex-wrap items-start justify-between gap-4 mb-6">
+              <div className="space-y-1.5">
+                <div className={cn('inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-sm font-bold border', statusStyle.badge)}>
+                  <span className={cn('w-2.5 h-2.5 rounded-full', statusStyle.dot, statusStyle.ping && 'animate-pulse')} />
+                  <span>{t(`status.${normalizedStatus}`)}</span>
                 </div>
-
-                {/* Circular Progress */}
-                <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-8">
-                  <div className="relative w-32 h-32 sm:w-36 sm:h-36 lg:w-40 lg:h-40 shrink-0">
-                    <svg className="transform -rotate-90 w-full h-full">
-                      <circle
-                        cx="50%"
-                        cy="50%"
-                        r="45%"
-                        stroke="currentColor"
-                        strokeWidth="12"
-                        fill="none"
-                        className="text-muted/20"
-                      />
-                      {usagePercentage > 0 && usagePercentage < 100 && (
-                        <circle
-                          cx="50%"
-                          cy="50%"
-                          r="45%"
-                          stroke="currentColor"
-                          strokeWidth="12"
-                          fill="none"
-                          strokeDasharray={`${2 * Math.PI * 70}`}
-                          strokeDashoffset={`${2 * Math.PI * 70 * (1 - usagePercentage / 100)}`}
-                          className={cn(
-                            statusStyle.color,
-                            "transition-all duration-1000 ease-out"
-                          )}
-                          strokeLinecap="round"
-                        />
-                      )}
-                      {usagePercentage >= 100 && (
-                        <circle
-                          cx="50%"
-                          cy="50%"
-                          r="45%"
-                          stroke="currentColor"
-                          strokeWidth="12"
-                          fill="none"
-                          className={cn(
-                            statusStyle.color,
-                            "transition-all duration-1000 ease-out"
-                          )}
-                        />
-                      )}
-                    </svg>
-                    <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <span className="text-2xl sm:text-3xl font-bold">{Math.min(usagePercentage, 100).toFixed(0)}%</span>
-                      <span className="page-label">{t('userInfo.used')}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex-1 w-full space-y-4 sm:space-y-5">
-                    <div className="flex justify-between items-center">
-                      <span className="page-label">{t('userInfo.totalLimit')}</span>
-                      <span dir="ltr" className="page-value">
-                        {effectiveData.data_limit && effectiveData.data_limit > 0 ? formatBytes(effectiveData.data_limit) : t('userInfo.unlimited')}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="page-label">{t('userInfo.usedTraffic')}</span>
-                      <span dir="ltr" className="page-value">
-                        {formatBytes(effectiveData.used_traffic || 0)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="page-label">{t('remaining')}</span>
-                      <span dir="ltr" className="page-value text-green-600 dark:text-green-500">
-                        {!effectiveData.data_limit || effectiveData.data_limit === 0
-                          ? '∞'
-                          : effectiveData.used_traffic !== null && effectiveData.used_traffic !== undefined
-                            ? formatBytes(Math.max(0, effectiveData.data_limit - effectiveData.used_traffic))
-                            : formatBytes(effectiveData.data_limit)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                <p className="text-xs text-muted-foreground">{t('userInfo.status')}</p>
               </div>
 
-              {/* Stats Cards */}
-              <div className="grid grid-cols-1 gap-4 sm:gap-6">
-                <div className="relative p-4 sm:p-6 rounded-2xl border bg-card overflow-hidden animate-fadeIn hover:shadow-lg hover:shadow-primary/5 transition-all duration-300 group">
-                  <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-                  <div className="relative z-10">
-                    <div className="page-label mb-2">{t('userInfo.lifetimeTraffic')}</div>
-                    <div dir="ltr" className="page-metric-value sm:text-3xl">
-                      {formatBytes(effectiveData.lifetime_used_traffic || 0)}
-                    </div>
-                  </div>
+              <div className="text-end">
+                <div className={cn('text-xs font-medium', expiryInfo.isExpired ? statusStyle.color : 'text-muted-foreground')}>
+                  {expiryInfo.status}
                 </div>
-
-                <div className="relative p-4 sm:p-6 rounded-2xl border bg-card overflow-hidden animate-fadeIn hover:shadow-lg hover:shadow-primary/5 transition-all duration-300 group">
-                  <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-                  <div className="relative z-10">
-                    <div className="page-label mb-2">
-                      {effectiveData.status === 'on_hold' ? t('userInfo.duration') : t('userInfo.expiryDate')}
-                    </div>
-                    {(() => {
-                      // For on_hold status, show available duration
-                      if (effectiveData.status === 'on_hold') {
-                        if (!effectiveData.on_hold_expire_duration || effectiveData.on_hold_expire_duration === 0) {
-                          return (
-                            <div dir="ltr" className="page-value">
-                              {t('userInfo.noTimeLimit')}
-                            </div>
-                          );
-                        }
-
-                        const days = Math.floor(effectiveData.on_hold_expire_duration / 86400);
-                        const hours = Math.floor((effectiveData.on_hold_expire_duration % 86400) / 3600);
-
-                        return (
-                          <div
-                            dir={dir === "rtl" ? "rtl" : "ltr"}
-                            className="page-value"
-                          >
-                            {days > 0
-                              ? `${days} ${t(days === 1 ? 'time.day' : 'time.days')}`
-                              : hours > 0
-                                ? `${hours} ${t(hours === 1 ? 'time.hour' : 'time.hours')}`
-                                : t('userInfo.noTimeLimit')}
-                          </div>
-                        );
-                      }
-                      // For other statuses
-                      const isUnlimited = !effectiveData.expire || effectiveData.expire === '0' || effectiveData.expire === '';
-                      return (
-                        <div dir='ltr' className="page-value">
-                          {isUnlimited
-                            ? t('userInfo.noTimeLimit')
-                            : formatDate(effectiveData.expire, i18n.language === 'fa' ? 'fa-IR' : i18n.language)}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                </div>
-
-                <div className="relative p-4 sm:p-6 rounded-2xl border bg-card overflow-hidden animate-fadeIn hover:shadow-lg hover:shadow-primary/5 transition-all duration-300 group">
-                  <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-                  <div className="relative z-10">
-                    <div className="page-label mb-2">{t('userInfo.lastOnline')}</div>
-                    <div dir="ltr" className="flex flex-wrap items-center gap-2">
-                      <OnlineBadge lastOnline={effectiveData.online_at} />
-                      <div className="text-sm font-medium text-foreground break-all">
-                        {effectiveData.online_at ? formatDate(effectiveData.online_at, i18n.language === 'fa' ? 'fa-IR' : i18n.language) : t('notConnectedYet')}
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <p className={cn('text-xl sm:text-2xl font-extrabold mt-0.5', statusStyle.color)}>
+                  {expiryInfo.time}
+                </p>
               </div>
             </div>
-          </div>
-        </div>
 
-        {/* Content Section */}
-        <div className="container relative px-4 py-6 sm:py-12 mx-auto max-w-7xl overflow-x-hidden">
-
-          {/* Conditional rendering based on available data */}
-          {(() => {
-            const hasLinks = configData?.links && configData.links.length > 0;
-            const hasChartContainer = !chartError; // Always show chart container if no error (even during loading)
-
-            if (!hasLinks && !hasChartContainer) {
-              return null;
-            }
-
-            const usageData = getChartUsageData(chartData?.stats);
-            const isChartLoading = !chartError && !chartData;
-
-            return (
-              <div className={`grid grid-cols-1 gap-6 sm:gap-8 w-full ${hasLinks && hasChartContainer ? 'lg:grid-cols-2' : ''}`}>
-                {/* Connection Links - Order 2 on mobile, 1 on desktop */}
-                {hasLinks ? (
-                  <div className={hasChartContainer ? 'order-2 lg:order-1' : ''}>
-                    <ConnectionLinks links={configData.links} />
-                  </div>
-                ) : (
-                  <ProminentSubscriptionLink hasChart={hasChartContainer} />
-                )}
-
-                {/* Usage Chart - Order 1 on mobile, 2 on desktop */}
-                {hasChartContainer && (
-                  <div className={cn("space-y-4 animate-fadeIn w-full min-w-0", hasLinks && 'order-1 lg:order-2')}>
-                    <TrafficChart
-                      data={usageData}
-                      isLoading={isChartLoading}
-                      error={chartError}
-                      timeRange={timeRange}
-                      onTimeRangeChange={setTimeRange}
+            {/* Responsive Default Circular Progress Ring + Breakdown */}
+            <div className="relative z-10 flex flex-col sm:flex-row items-center gap-6 sm:gap-8">
+              <div className="relative w-36 h-36 sm:w-40 sm:h-40 shrink-0 flex items-center justify-center">
+                <svg className="w-full h-full -rotate-90" viewBox="0 0 160 160">
+                  <circle
+                    cx="80"
+                    cy="80"
+                    r={RING_RADIUS}
+                    fill="none"
+                    stroke="var(--fx-track)"
+                    strokeWidth="12"
+                  />
+                  {usagePercentage > 0 && (
+                    <circle
+                      cx="80"
+                      cy="80"
+                      r={RING_RADIUS}
+                      fill="none"
+                      stroke={statusStyle.ringStroke}
+                      strokeWidth="12"
+                      strokeLinecap={usagePercentage >= 100 ? 'butt' : 'round'}
+                      strokeDasharray={RING_CIRCUMFERENCE}
+                      strokeDashoffset={RING_CIRCUMFERENCE * (1 - usagePercentage / 100)}
+                      className="transition-all duration-1000 ease-out"
                     />
-                  </div>
-                )}
+                  )}
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+                  <span className="text-xs font-medium text-muted-foreground">{t('userInfo.remainingShort')}</span>
+                  <span dir="ltr" className="font-mono text-xl font-extrabold mt-0.5 leading-tight text-foreground">
+                    {hasDataLimit ? formatBytesCompact(remainingBytes) : '∞'}
+                  </span>
+                  <span dir="ltr" className="font-mono text-xs mt-0.5 text-muted-foreground/80">
+                    {hasDataLimit
+                      ? `${t('userInfo.of')} ${formatBytesCompact(effectiveData.data_limit || 0)}`
+                      : t('userInfo.unlimited')}
+                  </span>
+                </div>
               </div>
-            );
-          })()}
 
-          {/* Separator */}
-          <div className="my-8 sm:my-12">
-            <div className="flex items-center gap-4 animate-fadeIn">
-              <div className="flex-1 h-px bg-gradient-to-r from-transparent via-border to-transparent"></div>
-              <div className="px-4 py-2 rounded-full bg-gradient-to-r from-primary/10 to-primary/5 text-sm font-medium text-primary border border-primary/20 hover:border-primary/30 transition-all duration-300 hover:scale-105">
-                <span className="text-sm mr-2 animate-bounce">📱</span>
-                {t('apps.title')}
+              <div className="flex-1 w-full space-y-3">
+                <div className="flex items-center justify-between py-2.5 border-b border-[var(--fx-border)]">
+                  <span className="text-xs sm:text-sm text-muted-foreground">{t('userInfo.totalLimit')}</span>
+                  <span dir="ltr" className="font-mono text-base sm:text-lg font-bold text-foreground">
+                    {hasDataLimit ? formatBytes(effectiveData.data_limit || 0) : t('userInfo.unlimited')}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-2.5 border-b border-[var(--fx-border)]">
+                  <span className="text-xs sm:text-sm text-muted-foreground">{t('userInfo.usedTraffic')}</span>
+                  <span dir="ltr" className="font-mono text-base sm:text-lg font-bold text-foreground">
+                    {formatBytes(effectiveData.used_traffic || 0)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-2.5">
+                  <span className="text-xs sm:text-sm text-muted-foreground">{t('remaining')}</span>
+                  <span dir="ltr" className={cn('font-mono text-base sm:text-lg font-bold', statusStyle.remainingColor)}>
+                    {!hasDataLimit ? '∞' : formatBytes(remainingBytes)}
+                  </span>
+                </div>
               </div>
-              <div className="flex-1 h-px bg-gradient-to-r from-transparent via-border to-transparent"></div>
             </div>
           </div>
 
-          {/* Apps section under chart and configs */}
-          <div className="mt-6 sm:mt-8">
-            <AppsList />
+          {/* 3 Side Stat Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-4">
+            <div className="fx-glass rounded-2xl p-4 sm:p-5 flex flex-col justify-between animate-fadeIn">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">{t('userInfo.lifetimeTraffic')}</span>
+                <span
+                  className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                  style={{ background: 'var(--fx-sub-bg)', color: 'var(--fx-orange-2)' }}
+                >
+                  <Database className="w-4 h-4" />
+                </span>
+              </div>
+              <div dir="ltr" className="font-mono text-xl sm:text-2xl font-extrabold mt-2 text-foreground text-start">
+                {formatBytes(effectiveData.lifetime_used_traffic || 0)}
+              </div>
+            </div>
+
+            <div className="fx-glass rounded-2xl p-4 sm:p-5 flex flex-col justify-between animate-fadeIn">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {effectiveData.status === 'on_hold' ? t('userInfo.duration') : t('userInfo.expiryDate')}
+                </span>
+                <span
+                  className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                  style={{ background: 'var(--fx-sub-bg)', color: 'var(--fx-orange-2)' }}
+                >
+                  <Calendar className="w-4 h-4" />
+                </span>
+              </div>
+              {(() => {
+                if (effectiveData.status === 'on_hold') {
+                  if (!effectiveData.on_hold_expire_duration || effectiveData.on_hold_expire_duration === 0) {
+                    return <div className="text-base sm:text-lg font-bold mt-2 text-foreground">{t('userInfo.noTimeLimit')}</div>;
+                  }
+                  const days = Math.floor(effectiveData.on_hold_expire_duration / 86400);
+                  const hours = Math.floor((effectiveData.on_hold_expire_duration % 86400) / 3600);
+                  return (
+                    <div dir={dir === 'rtl' ? 'rtl' : 'ltr'} className="text-base sm:text-lg font-bold mt-2 text-foreground">
+                      {days > 0
+                        ? `${days} ${t(days === 1 ? 'time.day' : 'time.days')}`
+                        : hours > 0
+                          ? `${hours} ${t(hours === 1 ? 'time.hour' : 'time.hours')}`
+                          : t('userInfo.noTimeLimit')}
+                    </div>
+                  );
+                }
+                const isUnlimited = !effectiveData.expire || effectiveData.expire === '0' || effectiveData.expire === '';
+                return (
+                  <div dir="ltr" className="font-mono text-base sm:text-lg font-bold mt-2 text-foreground text-start">
+                    {isUnlimited
+                      ? t('userInfo.noTimeLimit')
+                      : formatDate(effectiveData.expire, i18n.language === 'fa' ? 'fa-IR' : i18n.language)}
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="fx-glass rounded-2xl p-4 sm:p-5 flex flex-col justify-between animate-fadeIn">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">{t('userInfo.lastOnline')}</span>
+                <span
+                  className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                  style={{
+                    background: isUserOnline ? 'rgba(34, 197, 94, 0.14)' : 'var(--fx-sub-bg)',
+                    color: isUserOnline ? '#22c55e' : 'var(--fx-orange-2)',
+                  }}
+                >
+                  <Activity className="w-4 h-4" />
+                </span>
+              </div>
+              <div dir="ltr" className="flex flex-wrap items-center gap-2 mt-2">
+                <OnlineBadge lastOnline={effectiveData.online_at} />
+                <span className="font-mono text-sm sm:text-base font-semibold text-foreground break-all">
+                  {effectiveData.online_at
+                    ? formatDate(effectiveData.online_at, i18n.language === 'fa' ? 'fa-IR' : i18n.language)
+                    : t('notConnectedYet')}
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Connection Links & Usage Chart */}
+        {(() => {
+          const hasLinks = configData?.links && configData.links.length > 0;
+          const hasChartContainer = !chartError;
+
+          if (!hasLinks && !hasChartContainer) {
+            return null;
+          }
+
+          const usageData = getChartUsageData(chartData?.stats);
+          const isChartLoading = !chartError && !chartData;
+
+          return (
+            <section className={cn('grid grid-cols-1 gap-5 w-full', hasLinks && hasChartContainer && 'lg:grid-cols-2')}>
+              {hasLinks ? (
+                <div className={hasChartContainer ? 'order-2 lg:order-1 min-w-0' : 'min-w-0'}>
+                  <ConnectionLinks links={configData.links} />
+                </div>
+              ) : (
+                <ProminentSubscriptionLink hasChart={hasChartContainer} />
+              )}
+
+              {hasChartContainer && (
+                <div className={cn('animate-fadeIn w-full min-w-0', hasLinks && 'order-1 lg:order-2')}>
+                  <TrafficChart
+                    data={usageData}
+                    isLoading={isChartLoading}
+                    error={chartError}
+                    timeRange={timeRange}
+                    onTimeRangeChange={setTimeRange}
+                  />
+                </div>
+              )}
+            </section>
+          );
+        })()}
+
+        {/* Apps Divider */}
+        <div className="py-2">
+          <div className="flex items-center gap-3 animate-fadeIn">
+            <div
+              className="flex-1 h-px"
+              style={{ background: 'linear-gradient(to right, transparent, var(--fx-border-orange), transparent)' }}
+            />
+            <div
+              className="px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold flex items-center gap-2 border"
+              style={{
+                background: 'var(--fx-sub-bg)',
+                borderColor: 'var(--fx-border-orange)',
+                color: 'var(--fx-orange-3)',
+              }}
+            >
+              <Smartphone className="w-4 h-4" />
+              {t('apps.title')}
+            </div>
+            <div
+              className="flex-1 h-px"
+              style={{ background: 'linear-gradient(to right, transparent, var(--fx-border-orange), transparent)' }}
+            />
           </div>
         </div>
+
+        {/* Client Apps Section */}
+        <section>
+          <AppsList />
+        </section>
       </div>
     </Layout>
   );
